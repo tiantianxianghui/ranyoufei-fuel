@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>燃油费管理</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    color: #333;
+    background: #f5f6f8;
+  }
+  .page { background: #fff; min-height: 100vh; padding: 16px 20px 24px; }
+
+  /* ============ 查询区 ============ */
+  .search-area { padding-bottom: 4px; }
+  .search-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; align-items: center; }
+  .field {
+    display: flex; align-items: center;
+    border: 1px solid #dcdfe6; border-radius: 3px;
+    height: 36px; background: #fff; min-width: 260px; padding: 0 10px;
+  }
+  .field:focus-within { border-color: #f6731c; }
+  .field .f-label { color: #333; white-space: nowrap; margin-right: 8px; font-weight: 500; }
+  .field select, .field input {
+    border: none; outline: none; flex: 1; height: 100%;
+    font-size: 13px; color: #333; background: transparent; min-width: 0;
+  }
+  .field ::placeholder { color: #b4b9c2; }
+  .field .arrow { color: #b4b9c2; font-size: 12px; margin-left: 4px; }
+  .field.range { min-width: 300px; }
+  .field.range input { max-width: 100px; }
+  .field.range .sep { color: #b4b9c2; padding: 0 4px; }
+
+  .btn {
+    height: 36px; padding: 0 18px; border-radius: 3px; cursor: pointer;
+    font-size: 14px; border: 1px solid transparent; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .btn-primary { background: #f6731c; color: #fff; border-color: #f6731c; }
+  .btn-primary:hover { background: #e5650f; }
+  .btn-plain { background: #fff; color: #333; border-color: #dcdfe6; }
+  .btn-plain:hover { border-color: #f6731c; color: #f6731c; }
+  .toggle-link { color: #f6731c; cursor: pointer; font-size: 14px; user-select: none; margin-left: 6px; }
+
+  /* ============ 表格 ============ */
+  .table-wrap { margin-top: 10px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 1080px; }
+  thead th {
+    background: #f7f8fa; color: #333; font-weight: 600; text-align: left;
+    padding: 13px 16px; border-bottom: 1px solid #ebeef5; white-space: nowrap;
+  }
+  tbody td { padding: 14px 16px; border-bottom: 1px solid #f0f1f4; color: #444; vertical-align: middle; }
+  tbody tr:hover { background: #fbfcfd; }
+  .rate { color: #333; font-weight: 600; }
+  .op-link { color: #2e7cd6; cursor: pointer; margin-right: 14px; white-space: nowrap; }
+  .op-link:hover { text-decoration: underline; }
+  .empty { text-align: center; color: #999; padding: 48px 0 !important; }
+
+  /* ============ 分页 ============ */
+  .pagination { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 22px; color: #666; font-size: 13px; }
+  .pagination .total { margin-right: 10px; }
+  .p-item {
+    min-width: 30px; height: 30px; padding: 0 6px; border: 1px solid #dcdfe6; border-radius: 3px;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: #fff; color: #555;
+  }
+  .p-item:hover { color: #f6731c; border-color: #f6731c; }
+  .p-item.active { color: #f6731c; border-color: #f6731c; }
+  .p-item.disabled { color: #c0c4cc; cursor: not-allowed; }
+  .p-item.disabled:hover { border-color: #dcdfe6; color: #c0c4cc; }
+  .p-jump { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+  .p-jump input { width: 46px; height: 30px; border: 1px solid #dcdfe6; border-radius: 3px; text-align: center; outline: none; }
+
+  /* ============ 弹窗 ============ */
+  .mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    display: none; align-items: flex-start; justify-content: center; z-index: 100; padding: 60px 20px;
+  }
+  .mask.show { display: flex; }
+  .dialog { background: #fff; border-radius: 6px; width: 560px; max-width: 100%; box-shadow: 0 8px 30px rgba(0,0,0,.15); animation: pop .18s ease; }
+  .dialog.wide { width: 760px; }
+  @keyframes pop { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .d-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid #f0f1f4; }
+  .d-head .title { font-size: 16px; font-weight: 600; }
+  .d-close { cursor: pointer; color: #999; font-size: 20px; line-height: 1; border: none; background: none; }
+  .d-close:hover { color: #666; }
+  .d-body { padding: 22px; }
+  .d-foot { display: flex; justify-content: flex-end; gap: 12px; padding: 14px 22px; border-top: 1px solid #f0f1f4; }
+
+  .form-item { display: flex; align-items: center; margin-bottom: 18px; }
+  .form-item:last-child { margin-bottom: 0; }
+  .form-item .lbl { width: 92px; text-align: right; margin-right: 12px; color: #555; flex-shrink: 0; }
+  .form-item .lbl.req::before { content: "*"; color: #f56c6c; margin-right: 2px; }
+  .form-item .ctrl {
+    flex: 1; height: 36px; border: 1px solid #dcdfe6; border-radius: 3px;
+    display: flex; align-items: center; padding: 0 10px; background: #fff;
+  }
+  .form-item .ctrl:focus-within { border-color: #f6731c; }
+  .form-item .ctrl.disabled { background: #f5f6f8; color: #a8abb2; }
+  .form-item .ctrl input, .form-item .ctrl select { border: none; outline: none; flex: 1; font-size: 13px; background: transparent; color: #333; }
+  .form-item .ctrl.disabled input { color: #a8abb2; }
+  .form-item .unit { color: #909399; margin-left: 6px; }
+
+  /* 日志 */
+  .log-list { max-height: 420px; overflow-y: auto; }
+  .log-item { display: flex; padding: 14px 4px; border-bottom: 1px solid #f0f1f4; }
+  .log-item:last-child { border-bottom: none; }
+  .log-content { flex: 1; }
+  .log-meta { color: #888; font-size: 13px; margin-bottom: 6px; }
+  .log-meta b { color: #333; font-weight: 500; margin-left: 14px; }
+  .log-detail { color: #444; line-height: 1.8; font-size: 13px; }
+  .log-detail .tag { display: inline-block; padding: 0 8px; border-radius: 3px; font-size: 12px; margin-right: 8px; color: #333; }
+  .tag.create { background: #eaf3ff; }
+  .tag.update { background: #fff3e8; }
+  .log-detail .before { color: #999; }
+  .log-detail .after { color: #333; }
+  .log-empty { text-align: center; color: #999; padding: 40px 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <!-- ============ 查询条件 ============ -->
+  <div class="search-area">
+    <div class="search-row">
+      <div class="field">
+        <span class="f-label">国家/区域</span>
+        <select id="qCountry">
+          <option value="">请输入</option>
+        </select>
+        <span class="arrow">▾</span>
+      </div>
+      <div class="field">
+        <span class="f-label">服务商渠道</span>
+        <select id="qChannel">
+          <option value="">请输入</option>
+        </select>
+        <span class="arrow">▾</span>
+      </div>
+      <div class="field range">
+        <span class="f-label">生效时间</span>
+        <input type="date" id="qEffFrom"><span class="sep">至</span><input type="date" id="qEffTo">
+      </div>
+      <div class="field range">
+        <span class="f-label">创建时间</span>
+        <input type="date" id="qCreFrom"><span class="sep">至</span><input type="date" id="qCreTo">
+      </div>
+      <button class="btn btn-primary" onclick="doSearch()">查询</button>
+      <button class="btn btn-plain" onclick="doReset()">重 置</button>
+      <span class="toggle-link" id="toggleLink" onclick="toggleSearch()">收起 ⌃</span>
+    </div>
+  </div>
+
+  <!-- ============ 列表 ============ -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>国家/区域</th>
+          <th>服务商渠道</th>
+          <th>燃油费率</th>
+          <th>生效时间</th>
+          <th>失效时间</th>
+          <th>创建时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <!-- ============ 分页 ============ -->
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<!-- ============ 修改弹窗 ============ -->
+<div class="mask" id="editMask">
+  <div class="dialog">
+    <div class="d-head">
+      <span class="title">修改燃油费率</span>
+      <button class="d-close" onclick="closeMask('editMask')">×</button>
+    </div>
+    <div class="d-body">
+      <div class="form-item">
+        <span class="lbl">国家/区域</span>
+        <div class="ctrl disabled"><input id="eCountry" disabled></div>
+      </div>
+      <div class="form-item">
+        <span class="lbl">服务商渠道</span>
+        <div class="ctrl disabled"><input id="eChannel" disabled></div>
+      </div>
+      <div class="form-item">
+        <span class="lbl req">燃油费率</span>
+        <div class="ctrl"><input id="eRate" type="number" min="0" max="100" step="0.01" placeholder="请输入"> <span class="unit">%</span></div>
+      </div>
+      <div class="form-item">
+        <span class="lbl req">生效时间</span>
+        <div class="ctrl"><input id="eEff" type="date"></div>
+      </div>
+      <div class="form-item">
+        <span class="lbl req">失效时间</span>
+        <div class="ctrl"><input id="eExp" type="date"></div>
+      </div>
+    </div>
+    <div class="d-foot">
+      <button class="btn btn-plain" onclick="closeMask('editMask')">取 消</button>
+      <button class="btn btn-primary" onclick="saveEdit()">确 定</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 日志弹窗 ============ -->
+<div class="mask" id="logMask">
+  <div class="dialog wide">
+    <div class="d-head">
+      <span class="title">操作日志</span>
+      <button class="d-close" onclick="closeMask('logMask')">×</button>
+    </div>
+    <div class="d-body">
+      <div class="log-list" id="logList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= 下拉选项 ================= */
+const COUNTRIES = ["波兰","西班牙","意大利","法国","捷克","美国","加拿大","墨西哥","中仓直发","澳洲","全球","全国"];
+const CHANNELS = ["司顺自有UPS","司顺自有GLS","DPD","司顺自有Ontrac","华贸FedEx","华贸Canada post","华贸Estafeta","商仓FedEx","司顺自有Amazon shipping","司顺自有UBI-purolator","谷仓UPS","谷仓Fedex","讯流fedex","汇力canadapost","递尔fedex","递尔ups","Allied","Hunter","司顺CouriersPlease","CEVA美国","CEVA加拿大","PILOT","4px所有渠道","良仓Fedex","司顺Geodis/品晟Geodis","品晟法国GLS","ISW Fedex","ISW Canpar","品晟BRT","品晟TNT本地","品晟TNT欧洲","谷仓渠道","司顺自有FedEx"];
+
+function fillSelect(id, arr) {
+  const sel = document.getElementById(id);
+  arr.forEach(v => { const o = document.createElement("option"); o.value = v; o.textContent = v; sel.appendChild(o); });
+}
+fillSelect("qCountry", COUNTRIES);
+fillSelect("qChannel", CHANNELS);
+
+/* ================= 模拟数据 ================= */
+let DATA = [
+  { id:1,  country:"美国",     channel:"司顺自有UPS",        rate:32.25, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:12",
+    logs:[
+      { time:"2026-12-08 10:23:45", user:"张三", type:"修改", changes:[{f:"燃油费率",b:"31.75%",a:"32.25%"}] },
+      { time:"2026-12-07 08:00:12", user:"系统", type:"创建", changes:null }
+    ]},
+  { id:2,  country:"美国",     channel:"司顺自有FedEx",      rate:38.50, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:12",
+    logs:[{ time:"2026-12-07 08:00:12", user:"系统", type:"创建", changes:null }]},
+  { id:3,  country:"加拿大",   channel:"华贸Canada post",    rate:27.80, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:15",
+    logs:[
+      { time:"2026-12-09 14:02:10", user:"李四", type:"修改", changes:[{f:"生效时间",b:"2026-12-06",a:"2026-12-07"},{f:"失效时间",b:"2026-12-12",a:"2026-12-13"}] },
+      { time:"2026-12-07 08:00:15", user:"系统", type:"创建", changes:null }
+    ]},
+  { id:4,  country:"波兰",     channel:"DPD",                rate:22.40, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:18",
+    logs:[{ time:"2026-12-07 08:00:18", user:"系统", type:"创建", changes:null }]},
+  { id:5,  country:"法国",     channel:"品晟法国GLS",        rate:25.60, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:20",
+    logs:[{ time:"2026-12-07 08:00:20", user:"系统", type:"创建", changes:null }]},
+  { id:6,  country:"意大利",   channel:"品晟BRT",            rate:28.15, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:22",
+    logs:[{ time:"2026-12-07 08:00:22", user:"系统", type:"创建", changes:null }]},
+  { id:7,  country:"西班牙",   channel:"司顺自有GLS",        rate:24.90, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:25",
+    logs:[
+      { time:"2026-12-10 09:15:33", user:"王五", type:"修改", changes:[{f:"燃油费率",b:"24.40%",a:"24.90%"},{f:"失效时间",b:"2026-12-12",a:"2026-12-13"}] },
+      { time:"2026-12-07 08:00:25", user:"系统", type:"创建", changes:null }
+    ]},
+  { id:8,  country:"捷克",     channel:"司顺Geodis/品晟Geodis", rate:21.30, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:28",
+    logs:[{ time:"2026-12-07 08:00:28", user:"系统", type:"创建", changes:null }]},
+  { id:9,  country:"墨西哥",   channel:"华贸Estafeta",       rate:30.75, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:30",
+    logs:[{ time:"2026-12-07 08:00:30", user:"系统", type:"创建", changes:null }]},
+  { id:10, country:"澳洲",     channel:"司顺CouriersPlease", rate:19.85, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:33",
+    logs:[{ time:"2026-12-07 08:00:33", user:"系统", type:"创建", changes:null }]},
+  { id:11, country:"全球",     channel:"4px所有渠道",        rate:35.00, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:36",
+    logs:[{ time:"2026-12-07 08:00:36", user:"系统", type:"创建", changes:null }]},
+  { id:12, country:"美国",     channel:"谷仓Fedex",          rate:37.20, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:38",
+    logs:[
+      { time:"2026-12-09 16:40:02", user:"赵六", type:"修改", changes:[{f:"燃油费率",b:"36.80%",a:"37.20%"}] },
+      { time:"2026-12-07 08:00:38", user:"系统", type:"创建", changes:null }
+    ]},
+  { id:13, country:"加拿大",   channel:"ISW Canpar",         rate:26.55, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:40",
+    logs:[{ time:"2026-12-07 08:00:40", user:"系统", type:"创建", changes:null }]},
+  { id:14, country:"美国",     channel:"PILOT",              rate:33.90, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:43",
+    logs:[{ time:"2026-12-07 08:00:43", user:"系统", type:"创建", changes:null }]},
+  { id:15, country:"法国",     channel:"品晟TNT欧洲",        rate:27.05, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:45",
+    logs:[{ time:"2026-12-07 08:00:45", user:"系统", type:"创建", changes:null }]},
+  { id:16, country:"全国",     channel:"中仓直发",           rate:15.00, eff:"2026-12-01", exp:"2026-12-31", cre:"2026-12-01 08:00:10",
+    logs:[{ time:"2026-12-01 08:00:10", user:"系统", type:"创建", changes:null }]},
+  { id:17, country:"美国",     channel:"讯流fedex",          rate:36.45, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:48",
+    logs:[{ time:"2026-12-07 08:00:48", user:"系统", type:"创建", changes:null }]},
+  { id:18, country:"加拿大",   channel:"汇力canadapost",     rate:28.30, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:50",
+    logs:[{ time:"2026-12-07 08:00:50", user:"系统", type:"创建", changes:null }]},
+  { id:19, country:"美国",     channel:"CEVA美国",           rate:31.10, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:53",
+    logs:[{ time:"2026-12-07 08:00:53", user:"系统", type:"创建", changes:null }]},
+  { id:20, country:"澳洲",     channel:"Hunter",             rate:20.60, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:55",
+    logs:[{ time:"2026-12-07 08:00:55", user:"系统", type:"创建", changes:null }]},
+  { id:21, country:"美国",     channel:"Allied",             rate:29.75, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:00:58",
+    logs:[{ time:"2026-12-07 08:00:58", user:"系统", type:"创建", changes:null }]},
+  { id:22, country:"意大利",   channel:"品晟TNT本地",        rate:26.40, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:01:00",
+    logs:[{ time:"2026-12-07 08:01:00", user:"系统", type:"创建", changes:null }]},
+  { id:23, country:"美国",     channel:"司顺自有Ontrac",     rate:34.05, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:01:03",
+    logs:[{ time:"2026-12-07 08:01:03", user:"系统", type:"创建", changes:null }]},
+  { id:24, country:"加拿大",   channel:"司顺自有UBI-purolator", rate:25.90, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:01:05",
+    logs:[{ time:"2026-12-07 08:01:05", user:"系统", type:"创建", changes:null }]},
+  { id:25, country:"美国",     channel:"ISW Fedex",          rate:37.80, eff:"2026-12-07", exp:"2026-12-13", cre:"2026-12-07 08:01:08",
+    logs:[
+      { time:"2026-12-11 09:05:20", user:"张三", type:"修改", changes:[{f:"燃油费率",b:"37.50%",a:"37.80%"},{f:"生效时间",b:"2026-12-06",a:"2026-12-07"}] },
+      { time:"2026-12-07 08:01:08", user:"系统", type:"创建", changes:null }
+    ]},
+];
+
+/* ================= 查询 / 渲染 ================= */
+let filtered = DATA.slice();
+let page = 1;
+const PAGE_SIZE = 10;
+
+function doSearch() {
+  const c = document.getElementById("qCountry").value;
+  const ch = document.getElementById("qChannel").value;
+  const ef = document.getElementById("qEffFrom").value, et = document.getElementById("qEffTo").value;
+  const cf = document.getElementById("qCreFrom").value, ct = document.getElementById("qCreTo").value;
+  filtered = DATA.filter(r =>
+    (!c  || r.country === c) &&
+    (!ch || r.channel === ch) &&
+    (!ef || r.eff >= ef) && (!et || r.eff <= et) &&
+    (!cf || r.cre.slice(0,10) >= cf) && (!ct || r.cre.slice(0,10) <= ct)
+  );
+  page = 1;
+  render();
+}
+
+function doReset() {
+  ["qCountry","qChannel","qEffFrom","qEffTo","qCreFrom","qCreTo"].forEach(id => document.getElementById(id).value = "");
+  filtered = DATA.slice();
+  page = 1;
+  render();
+}
+
+function toggleSearch() {
+  const row = document.querySelector(".search-row");
+  const link = document.getElementById("toggleLink");
+  const collapsed = row.dataset.collapsed === "1";
+  if (collapsed) {
+    row.dataset.collapsed = "0";
+    row.querySelectorAll(".field").forEach(f => f.style.display = "");
+    link.innerHTML = "收起 ⌃";
+  } else {
+    row.dataset.collapsed = "1";
+    row.querySelectorAll(".field").forEach((f,i) => { if (i > 0) f.style.display = "none"; });
+    link.innerHTML = "展开 ⌄";
+  }
+}
+
+function render() {
+  const tbody = document.getElementById("tbody");
+  const start = (page - 1) * PAGE_SIZE;
+  const rows = filtered.slice(start, start + PAGE_SIZE);
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td class="empty" colspan="7">暂无数据</td></tr>';
+  } else {
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td>${r.country}</td>
+        <td>${r.channel}</td>
+        <td><span class="rate">${r.rate.toFixed(2)}%</span></td>
+        <td>${r.eff}</td>
+        <td>${r.exp}</td>
+        <td>${r.cre}</td>
+        <td>
+          <span class="op-link" onclick="openEdit(${r.id})">修改</span>
+          <span class="op-link" onclick="openLog(${r.id})">日志</span>
+        </td>
+      </tr>`).join("");
+  }
+  renderPagination();
+}
+
+function renderPagination() {
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (page > pages) page = pages;
+  let items = [];
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || Math.abs(i - page) <= 2) items.push(i);
+    else if (items[items.length-1] !== "…") items.push("…");
+  }
+  const html = `
+    <span class="total">共${total}条数据</span>
+    <span class="p-item ${page===1?'disabled':''}" onclick="goPage(${page-1})">&lt;</span>
+    ${items.map(i => i === "…" ? '<span class="p-item disabled">…</span>'
+      : `<span class="p-item ${i===page?'active':''}" onclick="goPage(${i})">${i}</span>`).join("")}
+    <span class="p-item ${page===pages?'disabled':''}" onclick="goPage(${page+1})">&gt;</span>
+    <span class="p-jump">跳至 <input id="jumpInput" onkeydown="if(event.key==='Enter')doJump()"> 页</span>`;
+  document.getElementById("pagination").innerHTML = html;
+}
+function goPage(p) {
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (p < 1 || p > pages) return;
+  page = p; render();
+}
+function doJump() {
+  const v = parseInt(document.getElementById("jumpInput").value, 10);
+  if (!isNaN(v)) goPage(v);
+}
+
+/* ================= 修改弹窗 ================= */
+let editingId = null;
+function openEdit(id) {
+  const r = DATA.find(x => x.id === id);
+  editingId = id;
+  document.getElementById("eCountry").value = r.country;
+  document.getElementById("eChannel").value = r.channel;
+  document.getElementById("eRate").value = r.rate.toFixed(2);
+  document.getElementById("eEff").value = r.eff;
+  document.getElementById("eExp").value = r.exp;
+  document.getElementById("editMask").classList.add("show");
+}
+function saveEdit() {
+  const r = DATA.find(x => x.id === editingId);
+  const newRate = parseFloat(document.getElementById("eRate").value);
+  const newEff = document.getElementById("eEff").value;
+  const newExp = document.getElementById("eExp").value;
+  if (isNaN(newRate) || newRate < 0) { alert("请输入正确的燃油费率"); return; }
+  if (!newEff || !newExp) { alert("请选择生效时间和失效时间"); return; }
+  if (newExp < newEff) { alert("失效时间不能早于生效时间"); return; }
+
+  const changes = [];
+  const oldRateStr = r.rate.toFixed(2) + "%";
+  const newRateStr = newRate.toFixed(2) + "%";
+  if (oldRateStr !== newRateStr) changes.push({ f:"燃油费率", b:oldRateStr, a:newRateStr });
+  if (r.eff !== newEff) changes.push({ f:"生效时间", b:r.eff, a:newEff });
+  if (r.exp !== newExp) changes.push({ f:"失效时间", b:r.exp, a:newExp });
+
+  if (changes.length) {
+    r.rate = newRate; r.eff = newEff; r.exp = newExp;
+    const now = fmtNow();
+    r.logs.unshift({ time: now, user: "当前用户", type: "修改", changes });
+  }
+  closeMask("editMask");
+  doSearch();
+}
+function fmtNow() {
+  const d = new Date(), p = n => String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/* ================= 日志弹窗 ================= */
+function openLog(id) {
+  const r = DATA.find(x => x.id === id);
+  const list = document.getElementById("logList");
+  if (!r.logs.length) {
+    list.innerHTML = '<div class="log-empty">暂无日志</div>';
+  } else {
+    list.innerHTML = r.logs.map((l, i) => {
+      let detail = "";
+      if (l.type === "创建") {
+        detail = `<span class="tag create">创建</span>系统抓取燃油费率数据并创建记录`;
+      } else {
+        detail = `<span class="tag update">修改</span>` +
+          l.changes.map(c => `【${c.f}】<span class="before">修改前：${c.b}</span>；<span class="after">修改后：${c.a}</span>`).join("；");
+      }
+      return `
+        <div class="log-item">
+          <div class="log-content">
+            <div class="log-meta">操作时间：${l.time}<b>操作人：${l.user}</b></div>
+            <div class="log-detail">${detail}</div>
+          </div>
+        </div>`;
+    }).join("");
+  }
+  document.getElementById("logMask").classList.add("show");
+}
+
+function closeMask(id) { document.getElementById(id).classList.remove("show"); }
+document.querySelectorAll(".mask").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.remove("show"); }));
+
+render();
+</script>
+</body>
+</html>
